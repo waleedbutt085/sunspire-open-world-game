@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUNSPIRE - The Saffron Steppe</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="game-root">
+  <canvas id="world-canvas" width="1280" height="720" aria-label="SUNSPIRE open world sandstone canyon canvas"></canvas>
+
+  <!-- Active gameplay HUD (hidden only behind full-screen map when desired) -->
+  <div id="hud-layer">
+    <section id="quest-panel" class="hud-panel" aria-label="Quest Tracker">
+      <div class="panel-header">
+        <span class="panel-title">LIGHT THE 3 MIRRORS</span>
+        <span id="shard-counter" class="badge-gold">0/10</span>
+      </div>
+      <div id="quest-objective" class="quest-primary">Claim Wind-Chart at Bazaar</div>
+      <div id="quest-progress-row" class="quest-meta">
+        <span id="mirror-pips" class="mirror-pips" aria-label="Mirrors aligned">
+          <span class="pip" data-idx="0"></span>
+          <span class="pip" data-idx="1"></span>
+          <span class="pip" data-idx="2"></span>
+        </span>
+        <span id="mirror-count">0/3 Lit</span>
+        <span id="vista-count" class="vista-tag">1/6 Vistas</span>
+      </div>
+    </section>
+
+    <section id="compass-panel" class="hud-panel" aria-label="Compass Ribbon">
+      <canvas id="compass-canvas" width="380" height="44"></canvas>
+    </section>
+
+    <div id="top-right-stack">
+      <section id="wind-panel" class="hud-panel" aria-label="Wind Dial">
+        <svg id="wind-dial-svg" viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
+          <circle cx="32" cy="32" r="28" fill="#1a110b" stroke="#e8b661" stroke-width="2.5"></circle>
+          <circle cx="32" cy="32" r="21" fill="none" stroke="rgba(232,182,97,0.35)" stroke-width="1.5" stroke-dasharray="3 4"></circle>
+          <text x="32" y="12" text-anchor="middle" fill="#ffd98a" font-size="9" font-weight="700">N</text>
+          <text x="53" y="35" text-anchor="middle" fill="#cfa769" font-size="8" font-weight="700">E</text>
+          <text x="32" y="57" text-anchor="middle" fill="#cfa769" font-size="8" font-weight="700">S</text>
+          <text x="11" y="35" text-anchor="middle" fill="#cfa769" font-size="8" font-weight="700">W</text>
+          <g id="wind-arrow-group" transform="translate(32 32) rotate(-45)">
+            <polygon points="0,-19 7,5 0,1 -7,5" fill="#46f5e3" stroke="#fff6de" stroke-width="1"></polygon>
+            <polygon points="0,19 4,4 0,6 -4,4" fill="#d97b3e"></polygon>
+          </g>
+        </svg>
+        <div class="wind-readout">
+          <div id="wind-state-pill" class="wind-state breeze">BREEZE</div>
+          <div id="wind-meta" class="wind-sub">NE · 1:42</div>
+        </div>
+      </section>
+
+      <div id="mode-speed-row">
+        <div id="speed-pill" class="hud-panel pill-compact">
+          <span id="mode-label">ON FOOT</span>
+          <span class="dot-sep">·</span>
+          <span id="speed-value">0 kt</span>
+        </div>
+        <button id="btn-map" class="hud-btn" type="button" title="Toggle Full Map (M)">MAP</button>
+        <button id="btn-mute" class="hud-btn" type="button" title="Toggle Sound (V)">SFX</button>
+        <button id="btn-pause" class="hud-btn" type="button" title="Pause (P / Esc)">II</button>
+      </div>
+    </div>
+
+    <div id="toast-stack" aria-live="polite"></div>
+
+    <div id="controls-bar" class="hud-panel">
+      <span><kbd>WASD</kbd> Move</span>
+      <span><kbd>E</kbd> Board / Use</span>
+      <span><kbd>SPACE</kbd> Gust Boost</span>
+      <span><kbd>M</kbd> Map</span>
+    </div>
+
+    <div id="boost-meter-wrap" class="hud-panel">
+      <span class="boost-label">GUST</span>
+      <div class="boost-track"><div id="boost-fill"></div></div>
+    </div>
+
+    <section id="minimap-panel" class="hud-panel" aria-label="Terrain Minimap">
+      <div class="minimap-frame">
+        <canvas id="minimap-canvas" width="240" height="168"></canvas>
+      </div>
+      <div class="minimap-footer">
+        <span id="minimap-zone">Saffron Bazaar</span>
+        <span class="minimap-hint">[M] Map</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Full-screen illustrated cartographic map overlay -->
+  <div id="map-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Illustrated Canyon Map">
+    <div id="map-sheet">
+      <div class="map-top-bar">
+        <div>
+          <h2 class="map-title">SUNSPIRE · THE SAFFRON STEPPE</h2>
+          <p class="map-subtitle">Silk-Road Canyon Chart · Live Wind, Routes &amp; Sun-Mirrors</p>
+        </div>
+        <div class="map-top-actions">
+          <div id="map-wind-badge" class="wind-state gale">GALE · N</div>
+          <button id="btn-close-map" class="hud-btn btn-accent" type="button">Close [M]</button>
+        </div>
+      </div>
+
+      <div class="map-body">
+        <div class="map-canvas-wrap">
+          <canvas id="fullmap-canvas" width="840" height="585"></canvas>
+        </div>
+
+        <aside class="map-sidebar">
+          <div class="sidebar-block">
+            <h3 class="sidebar-heading">QUEST CHECKLIST</h3>
+            <ul id="map-checklist" class="checklist"></ul>
+          </div>
+          <div class="sidebar-block">
+            <h3 class="sidebar-heading">DISCOVERY</h3>
+            <div class="stat-grid">
+              <div class="stat-cell"><span>Mirrors</span><strong id="map-stat-mirrors">0 / 3</strong></div>
+              <div class="stat-cell"><span>Shards</span><strong id="map-stat-shards">0 / 10</strong></div>
+              <div class="stat-cell"><span>Vistas</span><strong id="map-stat-vistas">1 / 6</strong></div>
+              <div class="stat-cell"><span>Wind</span><strong id="map-stat-wind">BREEZE</strong></div>
+            </div>
+          </div>
+          <div class="sidebar-block legend-block">
+            <h3 class="sidebar-heading">LEGEND</h3>
+            <div class="legend-row"><span class="sw sw-route"></span><span>Active Route</span></div>
+            <div class="legend-row"><span class="sw sw-beam"></span><span>Aligned Sun-Beam</span></div>
+            <div class="legend-row"><span class="sw sw-oasis"></span><span>Oasis Pool</span></div>
+            <div class="legend-row"><span class="sw sw-mirage"></span><span>Lull Salt-Path</span></div>
+            <div class="legend-row"><span class="sw sw-player"></span><span>Kira / Skiff</span></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title screen overlay (never shown during deterministic ?shot= captures) -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="modal-card title-card">
+      <div class="title-emblem">✦</div>
+      <h1 class="hero-title">SUNSPIRE</h1>
+      <p class="hero-subtitle">The Saffron Steppe</p>
+      <p class="hero-desc">Ride the crimson Sand-Skiff across sunlit salt-flats, read the rotating Wind-Shift Cycle, and align all three Bronze Sun-Mirrors to ignite the Observatory.</p>
+      <div class="title-controls">
+        <span><kbd>WASD / Arrows</kbd> Move or Steer</span>
+        <span><kbd>E / Click</kbd> Board Skiff &amp; Align Mirrors</span>
+        <span><kbd>Space</kbd> Wind-Gust Boost</span>
+        <span><kbd>M</kbd> Full Canyon Map</span>
+      </div>
+      <button id="btn-play" class="cta-btn" type="button">PLAY</button>
+    </div>
+  </div>
+
+  <!-- Pause menu overlay -->
+  <div id="pause-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Paused">
+    <div class="modal-card">
+      <h2 class="modal-title">PAUSED</h2>
+      <p class="modal-desc">Catch your breath beneath the saffron awnings.</p>
+      <div class="title-controls">
+        <span><kbd>WASD / Arrows</kbd> Walk or Sail</span>
+        <span><kbd>E / Click</kbd> Board Skiff / Interact</span>
+        <span><kbd>Space</kbd> Wind-Gust Boost</span>
+        <span><kbd>M</kbd> Open Illustrated Map</span>
+        <span><kbd>V</kbd> Mute / Unmute Audio</span>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-resume" class="cta-btn" type="button">RESUME</button>
+        <button id="btn-restart-pause" class="hud-btn btn-lg" type="button">RESTART</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory overlay -->
+  <div id="victory-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-label="Sun-Observatory Lit">
+    <div class="modal-card victory-card">
+      <div class="title-emblem">☀</div>
+      <h2 class="modal-title">SUNSPIRE AWAKENED</h2>
+      <p class="modal-desc">All three golden beams converge upon the bronze Observatory Spire across the Saffron Steppe.</p>
+      <div class="stat-grid victory-stats">
+        <div class="stat-cell"><span>Mirrors</span><strong id="vic-mirrors">3 / 3</strong></div>
+        <div class="stat-cell"><span>Sun-Shards</span><strong id="vic-shards">0 / 10</strong></div>
+        <div class="stat-cell"><span>Vistas</span><strong id="vic-vistas">6 / 6</strong></div>
+        <div class="stat-cell"><span>Time</span><strong id="vic-time">0:00</strong></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-keep-exploring" class="hud-btn btn-lg" type="button">EXPLORE</button>
+        <button id="btn-play-again" class="cta-btn" type="button">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <p id="sr-status" role="status" aria-live="polite"></p>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

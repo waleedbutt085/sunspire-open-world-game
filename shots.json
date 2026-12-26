@@ -1,0 +1,6 @@
+[
+  { "name": "1-cover.jpg", "query": "?shot=cover&seed=1" },
+  { "name": "2-bazaar-on-foot.jpg", "query": "?shot=bazaar&seed=1" },
+  { "name": "3-skiff-gale-route.jpg", "query": "?shot=skimmer&seed=1" },
+  { "name": "4-sun-map-complete.jpg", "query": "?shot=map&seed=1" }
+]
